@@ -1,7 +1,7 @@
 import { HomeAssistant } from 'custom-card-helpers'
 import { render } from 'preact'
 import config from '@/twind.config'
-import { twind, cssom, observe } from '@twind/core'
+import { twind, cssom, observe, Twind } from '@twind/core'
 
 // support shadowroot.adoptedStyleSheets in all browsers
 import 'construct-style-sheets-polyfill'
@@ -23,6 +23,8 @@ export abstract class TailwindTemplateRenderer extends HTMLElement {
   _rerender_after_set_config = true
   _rerender_after_set_hass = true
   _dispatch_config_setup_event = false
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  _twInstance: Twind<any, any> | undefined
 
   constructor () {
     super()
@@ -100,7 +102,7 @@ export abstract class TailwindTemplateRenderer extends HTMLElement {
     adoptedStyleSheets.push(sheet.target)
 
     this.shadow.adoptedStyleSheets = adoptedStyleSheets
-    observe(tw, this.shadow)
+    this._twInstance = observe(tw, this.shadow)
   }
 
   public set hass (hass: HomeAssistant) {
@@ -118,5 +120,13 @@ export abstract class TailwindTemplateRenderer extends HTMLElement {
     this.shadow.innerHTML = ''
 
     render('', this.shadow)
+  }
+
+  disconnectedCallback () {
+    // Cleanup Twind instance to prevent memory leaks
+    if (this._twInstance && typeof this._twInstance.destroy === 'function') {
+      this._twInstance.destroy()
+      this._twInstance = undefined
+    }
   }
 }

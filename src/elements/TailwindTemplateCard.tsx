@@ -19,6 +19,7 @@ console.info(
 export class TailwindTemplateCard extends TailwindTemplateRenderer {
   _entitiesToWatch: string[] = [];
   _htmlContent: string = "";
+  _templateUnsubscribe: (() => void) | undefined;
 
   constructor() {
     super();
@@ -132,7 +133,7 @@ export class TailwindTemplateCard extends TailwindTemplateRenderer {
     return 1;
   }
 
-  processAndRender() {
+  async processAndRender() {
     if (!this._hass || !this._config || this._config.content == undefined)
       return;
 
@@ -151,7 +152,13 @@ export class TailwindTemplateCard extends TailwindTemplateRenderer {
       return;
     }
 
-    this._hass.connection.subscribeMessage(
+    // Unsubscribe from previous template subscription to prevent memory leak
+    if (this._templateUnsubscribe) {
+      this._templateUnsubscribe();
+      this._templateUnsubscribe = undefined;
+    }
+
+    this._templateUnsubscribe = await this._hass.connection.subscribeMessage(
       (msg: { result: string }) => {
         this._htmlContent = msg.result;
         this._renderHtmlContent();
@@ -297,5 +304,16 @@ export class TailwindTemplateCard extends TailwindTemplateRenderer {
     } catch (e) {
       console.log("BINDING --> FAILED", bind);
     }
+  }
+
+  disconnectedCallback() {
+    // Cleanup WebSocket subscription to prevent memory leak
+    if (this._templateUnsubscribe) {
+      this._templateUnsubscribe();
+      this._templateUnsubscribe = undefined;
+    }
+
+    // Call parent disconnectedCallback for Twind observer cleanup
+    super.disconnectedCallback();
   }
 }
